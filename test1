@@ -1,0 +1,82 @@
+import sys
+import os
+import time
+
+# --- 1. THE PATH FIX (CRITICAL) ---
+# This forces Python to look exactly where your CAKE.py is saved
+current_dir = os.path.dirname(os.path.abspath(__file__))
+if current_dir not in sys.path:
+    sys.path.insert(0, current_dir)
+
+try:
+    from dobot_api import DobotApiDashboard, DobotApiMove
+    print("✅ Dobot API modules loaded successfully!")
+except ImportError:
+    print("❌ Error: Still can't find dobot_api.py.")
+    print(f"Current Directory: {current_dir}")
+    print("Make sure dobot_api.py is in the same folder as this script.")
+    sys.exit()
+
+# --- 2. ROBOT SETUP ---
+ip = "192.168.1.6" 
+# Connect to the robot
+try:
+    dashboard = DobotApiDashboard(ip, 29999)
+    move = DobotApiMove(ip, 30003)
+except Exception as e:
+    print(f"❌ Connection Error: {e}")
+
+def write_name(text, start_x, start_y, surface_z):
+    spacing = 15  # mm between letters
+    print(f"\n--- STARTING REAL RUN: {text} ---")
+    
+    # 1. Enable and set speed
+    dashboard.EnableRobot()
+    time.sleep(2) # Give it a moment to engage
+    dashboard.SpeedFactor(15) 
+
+    for i, char in enumerate(text):
+        x = start_x + (i * spacing)
+        print(f"Drawing '{char}' at X:{x}, Y:{start_y}")
+        
+        # 1. Approach (Safety Height 20mm above cake)
+        move.MovL(x, start_y, surface_z + 20, 0)
+        
+        # 2. Touch the cake
+        move.MovL(x, start_y, surface_z, 0)
+        
+        # 3. Simple Box Stroke (Placeholder for letter logic)
+        move.MovL(x + 10, start_y, surface_z, 0) 
+        move.MovL(x + 10, start_y + 10, surface_z, 0)
+        
+        # 4. Lift Pen back up
+        move.MovL(x, start_y, surface_z + 20, 0)
+
+def run_preview(text, start_x, start_y):
+    spacing = 15
+    print("\n--- PREVIEW (NO MOVEMENT) ---")
+    for i, char in enumerate(text):
+        x_pos = start_x + (i * spacing)
+        print(f"LETTER '{char}' -> Target: X={x_pos}, Y={start_y}")
+    print("--- PREVIEW COMPLETE ---\n")
+
+# --- 3. MAIN EXECUTION ---
+if __name__ == "__main__":
+    # Get user inputs
+    name_to_write = input("Enter the name to write: ").upper()
+    try:
+        s_x = float(input("Enter start X (e.g., 300): "))
+        s_y = float(input("Enter start Y (e.g., 0): "))
+        s_z = float(input("Enter surface Z (find this in DobotStudio): "))
+        
+        # Run Preview first
+        run_preview(name_to_write, s_x, s_y)
+        
+        confirm = input("Preview looks good? Ready to move the robot? (y/n): ")
+        if confirm.lower() == 'y':
+            write_name(name_to_write, s_x, s_y, s_z)
+        else:
+            print("Operation cancelled.")
+            
+    except ValueError:
+        print("❌ Error: Please enter numerical values for coordinates.")
